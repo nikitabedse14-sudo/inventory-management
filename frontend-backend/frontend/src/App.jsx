@@ -9,13 +9,16 @@ function App() {
     e.preventDefault();
 
     try {
-      const response = await fetch("http://localhost:5000/api/register", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({ name, email })
-      });
+      const response = await fetch(
+  "https://to-do-list-backend-4x8x.onrender.com/api/register",
+  {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ name, email }),
+  }
+);
 
       const data = await response.json();
       alert(data.message);
