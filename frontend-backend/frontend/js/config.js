@@ -1,19 +1,13 @@
-import { defineConfig } from 'vite';
-import { resolve } from 'path';
+const isLocal =
+  window.location.hostname === "localhost" ||
+  window.location.hostname === "127.0.0.1";
 
-export default defineConfig({
-  build: {
-    outDir: 'dist',
-    emptyOutDir: true,
-    rollupOptions: {
-      input: {
-        main: resolve(__dirname, 'index.html'),
-        login: resolve(__dirname, 'login.html'),
-        orgRegister: resolve(__dirname, 'org-register.html'),
-        adminDashboard: resolve(__dirname, 'admin-dashboard.html'),
-        staffDashboard: resolve(__dirname, 'staff-dashboard.html'),
-        studentDashboard: resolve(__dirname, 'student-dashboard.html'),
-      },
-    },
-  },
-});
+// Replace this with your actual Render backend URL (no trailing slash)
+const RENDER_API_URL =" https://inventory-management-2vq7.onrender.com";
+
+export const API_BASE_URL = isLocal
+  ? "http://localhost:5000"
+  : RENDER_API_URL;
+
+// Fallback for non-module scripts
+window.API_BASE_URL = API_BASE_URL;
