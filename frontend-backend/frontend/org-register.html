@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Academy Registration</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    body {
+      background-color: #f1f5f9;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 24px;
+    }
+
+    .card {
+      background: #ffffff;
+      width: 100%;
+      max-width: 560px;
+      border-radius: 12px;
+      padding: 32px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+    }
+
+    h1 {
+      color: #1e3a8a;
+      font-size: 26px;
+      margin-bottom: 6px;
+    }
+
+    .subtitle {
+      color: #64748b;
+      font-size: 14px;
+      margin-bottom: 22px;
+    }
+
+    h2 {
+      font-size: 15px;
+      color: #0f172a;
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 6px;
+      margin: 18px 0 12px;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .field {
+      margin-bottom: 12px;
+    }
+
+    label {
+      display: block;
+      font-size: 13px;
+      color: #334155;
+      margin-bottom: 5px;
+      font-weight: 500;
+    }
+
+    input {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    input:focus {
+      border-color: #1e3a8a;
+    }
+
+    button {
+      width: 100%;
+      margin-top: 14px;
+      padding: 12px;
+      background-color: #1e3a8a;
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background-color: #1e40af;
+    }
+
+    button:disabled {
+      opacity: 0.7;
+      cursor: not-allowed;
+    }
+
+    #status {
+      margin-top: 14px;
+      font-size: 15px;
+      font-weight: 600;
+      text-align: center;
+      min-height: 22px;
+    }
+
+    .footer-link {
+      text-align: center;
+      margin-top: 16px;
+      font-size: 14px;
+      color: #475569;
+    }
+
+    .footer-link a {
+      color: #1e3a8a;
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    .footer-link a:hover {
+      text-decoration: underline;
+    }
+
+    @media (max-width: 520px) {
+      .row {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Register Academy</h1>
+    <p class="subtitle">Creates your Organization ID and primary Admin account.</p>
+
+    <form id="orgRegisterForm" method="POST" action="#" autocomplete="off">
+      <h2>Academy Details</h2>
+
+      <div class="field">
+        <label for="academyName">Academy / Organization Name *</label>
+        <input type="text" id="academyName" name="academyName" autocomplete="off" required />
+      </div>
+
+      <div class="row">
+        <div class="field">
+          <label for="registrationNo">Registration No.</label>
+          <input type="text" id="registrationNo" name="registrationNo" autocomplete="off" />
+        </div>
+        <div class="field">
+          <label for="email">Organization Email *</label>
+          <input type="email" id="email" name="email" autocomplete="off" required />
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="field">
+          <label for="phone">Phone</label>
+          <input type="text" id="phone" name="phone" autocomplete="off" />
+        </div>
+        <div class="field">
+          <label for="city">City</label>
+          <input type="text" id="city" name="city" autocomplete="off" />
+        </div>
+      </div>
+
+      <h2>Admin Account</h2>
+
+      <div class="field">
+        <label for="adminFullName">Admin Full Name *</label>
+        <input type="text" id="adminFullName" name="adminFullName" autocomplete="off" required />
+      </div>
+
+      <div class="row">
+        <div class="field">
+          <label for="adminUsername">Admin Username *</label>
+          <input type="text" id="adminUsername" name="adminUsername" autocomplete="off" required />
+        </div>
+        <div class="field">
+          <label for="adminPassword">Admin Password *</label>
+          <input type="password" id="adminPassword" name="adminPassword" autocomplete="new-password" required />
+        </div>
+      </div>
+
+      <button type="submit" id="submitBtn">Register Academy &amp; Admin</button>
+    </form>
+
+    <p id="status"></p>
+
+    <p class="footer-link">
+      Already registered? <a href="login.html">Go to Login</a>
+    </p>
+  </div>
+
+  <script src="./js/config.js"></script>
+  <script>
+    (function () {
+      const form = document.getElementById('orgRegisterForm');
+      const statusEl = document.getElementById('status');
+      const submitBtn = document.getElementById('submitBtn');
+
+      function getApiBase() {
+        if (typeof API_BASE_URL !== 'undefined' && API_BASE_URL) return API_BASE_URL;
+        if (window.CONFIG && window.CONFIG.API_BASE_URL) return window.CONFIG.API_BASE_URL;
+        if (window.API_BASE_URL) return window.API_BASE_URL;
+        return 'http://localhost:5000';
+      }
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        statusEl.textContent = '';
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Registering...';
+
+        const API_BASE = String(getApiBase()).replace(/\/+$/, '');
+
+        const payload = {
+          academyName: document.getElementById('academyName').value.trim(),
+          registrationNo: document.getElementById('registrationNo').value.trim(),
+          email: document.getElementById('email').value.trim(),
+          phone: document.getElementById('phone').value.trim(),
+          city: document.getElementById('city').value.trim(),
+          adminFullName: document.getElementById('adminFullName').value.trim(),
+          adminUsername: document.getElementById('adminUsername').value.trim(),
+          adminPassword: document.getElementById('adminPassword').value,
+        };
+
+        try {
+          const res = await fetch(`${API_BASE}/api/organizations/register`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+
+          const data = await res.json().catch(() => ({}));
+
+          if (!res.ok) {
+            statusEl.style.color = '#dc2626';
+            statusEl.textContent = data.message || data.error || `Registration failed (${res.status})`;
+            return;
+          }
+
+          const orgId = data.organization?._id || data.orgId || data._id || '';
+          const adminUsername = data.admin?.username || data.username || payload.adminUsername;
+
+          if (orgId) sessionStorage.setItem('lastRegisteredOrgId', orgId);
+          if (adminUsername) sessionStorage.setItem('lastRegisteredAdminUsername', adminUsername);
+
+          statusEl.style.color = '#15803d';
+          statusEl.textContent = 'Registration Successful!';
+          form.reset();
+        } catch (err) {
+          statusEl.style.color = '#dc2626';
+          statusEl.textContent = 'Backend connect hot nahiye (server.js chaluy ka te check kara).';
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Register Academy & Admin';
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Login</title>
+  <style>
+    * { box-sizing: border-box; font-family: Arial, sans-serif; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: #f1f5f9;
+      padding: 20px;
+    }
+    .card {
+      width: min(420px, 95vw);
+      background: #fff;
+      border-radius: 12px;
+      padding: 34px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.08);
+    }
+    h1 { margin: 0 0 6px; color: #1e3a8a; }
+    p.sub { margin: 0 0 22px; color: #475569; font-size: 14px; }
+    .field { margin-bottom: 16px; }
+    label { display: block; margin-bottom: 6px; font-size: 14px; color: #334155; }
+    input {
+      width: 100%;
+      padding: 11px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 15px;
+    }
+    button {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 8px;
+      background: #1e3a8a;
+      color: #fff;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.7; cursor: not-allowed; }
+    #msg { margin-top: 14px; font-size: 14px; color: #dc2626; min-height: 20px; word-break: break-word; }
+    .link { margin-top: 16px; text-align: center; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Login</h1>
+    <p class="sub">Sign in with your username and password.</p>
+
+    <form id="loginForm">
+      <div class="field">
+        <label for="username">Username</label>
+        <input id="username" type="text" required autocomplete="username" />
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input id="password" type="password" required autocomplete="current-password" />
+      </div>
+      <button id="loginBtn" type="submit">Login</button>
+      <div id="msg"></div>
+    </form>
+
+    <div class="link">New academy? <a href="./org-register.html">Register Organization</a></div>
+  </div>
+
+  <script src="./js/config.js"></script>
+  <script>
+    const loginForm = document.getElementById("loginForm");
+    const loginBtn = document.getElementById("loginBtn");
+    const msgEl = document.getElementById("msg");
+
+    async function handleLogin(e) {
+      if (e) e.preventDefault();
+      msgEl.style.color = "#dc2626";
+      msgEl.textContent = "Checking...";
+      loginBtn.disabled = true;
+
+      const username = document.getElementById("username").value.trim();
+      const password = document.getElementById("password").value;
+      const baseUrl = typeof API_BASE !== "undefined" ? API_BASE : "http://localhost:5000";
+
+      try {
+        const res = await fetch(`${baseUrl}/api/auth/login`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username, password })
+        });
+
+        const text = await res.text();
+        let data = {};
+        try { data = JSON.parse(text); } catch {}
+
+        if (!res.ok || !data.token || !data.user) {
+          msgEl.textContent = data.message || `Failed (${res.status}): ${text}`;
+          loginBtn.disabled = false;
+          return;
+        }
+
+        if (typeof saveAuth === "function") {
+          saveAuth(data);
+        } else {
+          localStorage.setItem("token", data.token);
+          localStorage.setItem("authUser", JSON.stringify(data.user));
+        }
+
+        const role = String(data.user.role || "").toLowerCase();
+        const target =
+          role === "admin" ? "./admin-dashboard.html" :
+          role === "staff" ? "./staff-dashboard.html" :
+          role === "student" ? "./student-dashboard.html" : "";
+
+        if (!target) {
+          msgEl.textContent = `Unknown role: ${data.user.role}`;
+          loginBtn.disabled = false;
+          return;
+        }
+
+        msgEl.style.color = "#16a34a";
+        msgEl.textContent = "Login successful! Redirecting...";
+        window.location.assign(target);
+      } catch (err) {
+        msgEl.textContent = `Fetch error: ${err.message}`;
+        loginBtn.disabled = false;
+      }
+    }
+
+    loginForm.addEventListener("submit", handleLogin);
+    loginBtn.addEventListener("click", handleLogin);
+  </script>
+</body>
+</html>

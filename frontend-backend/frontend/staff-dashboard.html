@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Staff Dashboard</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: Arial, sans-serif;
+    }
+
+    body {
+      background: #f3f5f9;
+      color: #1e293b;
+    }
+
+    .topbar {
+      background: #1e3a8a;
+      color: #fff;
+      padding: 16px 28px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .topbar h1 {
+      font-size: 26px;
+      font-weight: 700;
+    }
+
+    #logoutBtn {
+      background: #fff;
+      color: #1e3a8a;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 6px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: 32px auto;
+      padding: 0 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .card {
+      background: #fff;
+      padding: 24px 28px;
+      border-radius: 12px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+    }
+
+    .card h2 {
+      color: #1e3a8a;
+      margin-bottom: 8px;
+    }
+
+    .card h3 {
+      margin-bottom: 8px;
+    }
+
+    .card p {
+      color: #475569;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <h1>Staff Dashboard</h1>
+    <button id="logoutBtn" type="button" onclick="logoutToLogin()">Logout</button>
+  </header>
+
+  <div class="container">
+    <div class="card">
+      <h2>Welcome, <span id="userName">Staff</span>!</h2>
+      <p>Role: <strong id="userRole">Staff</strong></p>
+    </div>
+
+    <div class="card">
+      <h3>Quick Actions</h3>
+      <p>View student records, manage attendance, and update tasks here.</p>
+    </div>
+  </div>
+
+  <script src="./js/config.js"></script>
+  <script>
+    const role = (localStorage.getItem("authRole") || "").toLowerCase();
+    const rawUser = localStorage.getItem("authUser");
+
+    let parsedUser = null;
+    try {
+      parsedUser = rawUser ? JSON.parse(rawUser) : null;
+    } catch {
+      parsedUser = null;
+    }
+
+    if (!parsedUser || role !== "staff") {
+      window.location.href = "./login.html";
+    } else {
+      const nameEl = document.getElementById("userName");
+      const roleEl = document.getElementById("userRole");
+
+      if (nameEl) {
+        nameEl.textContent = parsedUser.fullName || parsedUser.username || "Staff";
+      }
+      if (roleEl) {
+        roleEl.textContent = "Staff";
+      }
+    }
+  </script>
+</body>
+</html>

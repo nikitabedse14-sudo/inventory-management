@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Dashboard</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body { background: #f0f2f5; min-height: 100vh; color: #0f172a; }
+    header {
+      background: linear-gradient(135deg, #1e3c72, #2a5298);
+      color: #fff;
+      padding: 16px 30px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .logout-btn {
+      background: #fff;
+      color: #1e3c72;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 6px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .container { max-width: 960px; margin: 32px auto; padding: 0 20px; display: grid; gap: 20px; }
+    .card {
+      background: #fff;
+      padding: 24px;
+      border-radius: 10px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+    }
+    h2, h3 { color: #1e3c72; margin-bottom: 12px; }
+    .grid-form {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-top: 10px;
+    }
+    input, select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 14px;
+    }
+    .btn-primary {
+      background: #1e3c72;
+      color: #fff;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 6px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    #statusMsg { margin-top: 10px; font-size: 14px; min-height: 20px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #e2e8f0; }
+    th { background: #f8fafc; color: #334155; }
+    .badge {
+      background: #dbeafe;
+      color: #1e3a8a;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Admin Dashboard</h1>
+    <button class="logout-btn" onclick="logout()">Logout</button>
+  </header>
+
+  <div class="container">
+    <div class="card">
+      <h2>Welcome, <span id="userName">Admin</span>!</h2>
+      <p>Role: <strong id="userRole">admin</strong> | Org: <strong id="userOrg">-</strong></p>
+    </div>
+
+    <div class="card">
+      <h3>Add Staff / Student</h3>
+      <form id="createUserForm" class="grid-form">
+        <input id="uName" type="text" placeholder="Full Name" required />
+        <input id="uUsername" type="text" placeholder="Username" required />
+        <input id="uPassword" type="password" placeholder="Password" required />
+        <select id="uRole">
+          <option value="staff">Staff</option>
+          <option value="student">Student</option>
+        </select>
+        <button type="submit" class="btn-primary">Create User</button>
+      </form>
+      <div id="statusMsg"></div>
+    </div>
+
+    <div class="card">
+      <h3>Organization Users</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Username</th>
+            <th>Role</th>
+            <th>Org Code</th>
+          </tr>
+        </thead>
+        <tbody id="usersTableBody">
+          <tr><td colspan="4">Loading...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script src="./js/config.js"></script>
+  <script>
+    const token = localStorage.getItem("token");
+    const rawUser = localStorage.getItem("authUser");
+
+    let parsedUser = null;
+    try {
+      parsedUser = rawUser ? JSON.parse(rawUser) : null;
+    } catch {
+      parsedUser = null;
+    }
+
+    const role = String(parsedUser?.role || localStorage.getItem("authRole") || "").toLowerCase();
+    const displayName = parsedUser?.name || parsedUser?.username || "Admin";
+
+    if (!token || !parsedUser || role !== "admin") {
+      window.location.replace("./login.html");
+    } else {
+      document.getElementById("userName").textContent = displayName;
+      document.getElementById("userRole").textContent = parsedUser.role || "admin";
+      document.getElementById("userOrg").textContent = parsedUser.orgCode || "-";
+      loadUsers();
+    }
+
+    async function loadUsers() {
+      const tbody = document.getElementById("usersTableBody");
+      const headers = typeof authHeaders === "function"
+        ? authHeaders()
+        : { "Content-Type": "application/json", Authorization: `Bearer ${token}` };
+
+      try {
+        const res = await fetch(`${API_BASE}/api/users`, { headers });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          tbody.innerHTML = `<tr><td colspan="4">${data.message || "Could not load users."}</td></tr>`;
+          return;
+        }
+        const users = data.users || [];
+        if (!users.length) {
+          tbody.innerHTML = `<tr><td colspan="4">No users found yet.</td></tr>`;
+          return;
+        }
+        tbody.innerHTML = users.map((u) => `
+          <tr>
+            <td>${u.name || "-"}</td>
+            <td>${u.username || "-"}</td>
+            <td><span class="badge">${u.role || "-"}</span></td>
+            <td>${u.orgCode || "-"}</td>
+          </tr>
+        `).join("");
+      } catch {
+        tbody.innerHTML = `<tr><td colspan="4">Backend unreachable.</td></tr>`;
+      }
+    }
+
+    document.getElementById("createUserForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const statusMsg = document.getElementById("statusMsg");
+      statusMsg.style.color = "#1e3a8a";
+      statusMsg.textContent = "Creating user...";
+
+      const payload = {
+        name: document.getElementById("uName").value.trim(),
+        username: document.getElementById("uUsername").value.trim(),
+        password: document.getElementById("uPassword").value,
+        role: document.getElementById("uRole").value
+      };
+
+      const headers = typeof authHeaders === "function"
+        ? authHeaders()
+        : { "Content-Type": "application/json", Authorization: `Bearer ${token}` };
+
+      try {
+        const res = await fetch(`${API_BASE}/api/users`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          statusMsg.style.color = "#dc2626";
+          statusMsg.textContent = data.message || "Failed to create user.";
+          return;
+        }
+        statusMsg.style.color = "#16a34a";
+        statusMsg.textContent = data.message || "User created!";
+        e.target.reset();
+        loadUsers();
+      } catch {
+        statusMsg.style.color = "#dc2626";
+        statusMsg.textContent = "Cannot reach backend server.";
+      }
+    });
+
+    function logout() {
+      if (typeof logoutToLogin === "function") {
+        logoutToLogin();
+      } else {
+        localStorage.removeItem("token");
+        localStorage.removeItem("authRole");
+        localStorage.removeItem("authUser");
+        window.location.href = "./login.html";
+      }
+    }
+  </script>
+</body>
+</html>
