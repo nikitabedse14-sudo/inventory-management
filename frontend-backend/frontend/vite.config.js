@@ -1,11 +1,18 @@
+import { resolve } from 'path'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
-// https://vite.dev/config/
 export default defineConfig({
-  devtools: {
-    // Remove this `apply` property to enable devtools for build as well
-    apply: 'serve',
-  },
   plugins: [react()],
+  build: {
+    rollupOptions: {
+      input: {
+        main: resolve(__dirname, 'index.html'),
+        login: resolve(__dirname, 'login.html'),
+        admin: resolve(__dirname, 'admin-dashboard.html'),
+        staff: resolve(__dirname, 'staff-dashboard.html'),
+        student: resolve(__dirname, 'student-dashboard.html'),
+      },
+    },
+  },
 })
