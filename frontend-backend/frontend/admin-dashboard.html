@@ -25,7 +25,7 @@
       font-weight: 600;
       cursor: pointer;
     }
-    .container { max-width: 1050px; margin: 28px auto; padding: 0 18px; display: grid; gap: 20px; }
+    .container { max-width: 1080px; margin: 28px auto; padding: 0 18px; display: grid; gap: 20px; }
     .card {
       background: #fff;
       padding: 24px;
@@ -34,6 +34,7 @@
     }
     h2 { font-size: 18px; margin-bottom: 14px; color: #1e3c72; }
     .form-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 14px; }
+    .item-form-row { display: grid; grid-template-columns: 2fr 1.2fr 1fr auto; gap: 12px; margin-bottom: 14px; }
     input, select {
       width: 100%;
       padding: 10px 12px;
@@ -51,11 +52,24 @@
       font-weight: 600;
       cursor: pointer;
     }
-    #statusMsg { margin-top: 10px; font-size: 14px; min-height: 20px; }
+    .btn-sm {
+      padding: 6px 10px;
+      border-radius: 5px;
+      border: none;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-right: 6px;
+    }
+    .btn-edit { background: #0f766e; color: #fff; }
+    .btn-del { background: #dc2626; color: #fff; }
+    #statusMsg, #itemStatusMsg { margin-top: 10px; font-size: 14px; min-height: 20px; }
     table { width: 100%; border-collapse: collapse; margin-top: 10px; }
     th, td { text-align: left; padding: 12px; border-bottom: 1px solid #e2e8f0; font-size: 14px; }
     th { background: #f8fafc; color: #334155; }
-    @media (max-width: 768px) { .form-row { grid-template-columns: 1fr; } }
+    @media (max-width: 768px) {
+      .form-row, .item-form-row { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
@@ -103,6 +117,33 @@
         </tbody>
       </table>
     </div>
+
+    <div class="card">
+      <h2>Inventory Items (CRUD)</h2>
+      <form id="createItemForm">
+        <div class="item-form-row">
+          <input id="itemName" type="text" placeholder="Item Name (e.g. Projector)" required />
+          <input id="itemCategory" type="text" placeholder="Category (e.g. Electronics)" />
+          <input id="itemQty" type="number" min="0" value="1" placeholder="Quantity" required />
+          <button type="submit" class="btn">Add Item</button>
+        </div>
+        <div id="itemStatusMsg"></div>
+      </form>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Item Name</th>
+            <th>Category</th>
+            <th>Quantity</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="itemsTableBody">
+          <tr><td colspan="4">Loading items...</td></tr>
+        </tbody>
+      </table>
+    </div>
   </div>
 
   <script>
@@ -111,13 +152,13 @@
 
     const token = localStorage.getItem("token") || "";
     const authUser = JSON.parse(localStorage.getItem("authUser") || "null");
+    const ORG_CODE = authUser?.orgCode || authUser?.organizationCode || "ORG-474367";
 
     if (!authUser) {
       window.location.href = "./login.html";
     } else {
       document.getElementById("welcomeTitle").textContent = `Welcome, ${authUser.username || authUser.fullName || "Admin"}!`;
-      const orgCode = authUser.orgCode || authUser.organizationCode || "-";
-      document.getElementById("userMeta").textContent = `Role: ${authUser.role || "admin"} | Org: ${orgCode}`;
+      document.getElementById("userMeta").textContent = `Role: ${authUser.role || "admin"} | Org: ${ORG_CODE}`;
     }
 
     function authHeaders() {
@@ -129,22 +170,17 @@
     async function loadUsers() {
       const tbody = document.getElementById("usersTableBody");
       try {
-        const res = await fetch(`${API_BASE_URL}/api/users`, {
-          headers: authHeaders()
-        });
+        const res = await fetch(`${API_BASE_URL}/api/users`, { headers: authHeaders() });
         const data = await res.json().catch(() => ({}));
-
         if (!res.ok) {
           tbody.innerHTML = `<tr><td colspan="4">${data.message || "Failed to load users."}</td></tr>`;
           return;
         }
-
         const users = Array.isArray(data) ? data : (data.users || []);
         if (!users.length) {
           tbody.innerHTML = `<tr><td colspan="4">No users found.</td></tr>`;
           return;
         }
-
         tbody.innerHTML = users.map((u) => `
           <tr>
             <td>${u.fullName || u.name || "-"}</td>
@@ -153,7 +189,7 @@
             <td>${u.orgCode || u.organizationCode || "-"}</td>
           </tr>
         `).join("");
-      } catch (err) {
+      } catch {
         tbody.innerHTML = `<tr><td colspan="4">Backend unreachable.</td></tr>`;
       }
     }
@@ -178,22 +214,144 @@
           body: JSON.stringify(payload)
         });
         const data = await res.json().catch(() => ({}));
-
         if (!res.ok) {
           statusMsg.style.color = "#dc2626";
           statusMsg.textContent = data.message || "Failed to create user.";
           return;
         }
-
         statusMsg.style.color = "#15803d";
         statusMsg.textContent = "User created successfully.";
         e.target.reset();
         loadUsers();
-      } catch (err) {
+      } catch {
         statusMsg.style.color = "#dc2626";
         statusMsg.textContent = "Backend unreachable.";
       }
     });
+
+    async function loadItems() {
+      const tbody = document.getElementById("itemsTableBody");
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/items?orgCode=${encodeURIComponent(ORG_CODE)}`, {
+          headers: authHeaders()
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          tbody.innerHTML = `<tr><td colspan="4">${data.message || "Failed to load items."}</td></tr>`;
+          return;
+        }
+        const items = data.items || [];
+        if (!items.length) {
+          tbody.innerHTML = `<tr><td colspan="4">No items yet. Add one above.</td></tr>`;
+          return;
+        }
+        tbody.innerHTML = items.map((item) => `
+          <tr>
+            <td>${item.name}</td>
+            <td>${item.category || "General"}</td>
+            <td>${item.quantity}</td>
+            <td>
+              <button class="btn-sm btn-edit" onclick="editItem('${item._id}', '${encodeURIComponent(item.name)}', '${encodeURIComponent(item.category || "General")}', ${item.quantity})">Edit</button>
+              <button class="btn-sm btn-del" onclick="deleteItem('${item._id}')">Delete</button>
+            </td>
+          </tr>
+        `).join("");
+      } catch {
+        tbody.innerHTML = `<tr><td colspan="4">Backend unreachable.</td></tr>`;
+      }
+    }
+
+    document.getElementById("createItemForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById("itemStatusMsg");
+      msg.style.color = "#334155";
+      msg.textContent = "Adding item...";
+
+      const payload = {
+        name: document.getElementById("itemName").value.trim(),
+        category: document.getElementById("itemCategory").value.trim() || "General",
+        quantity: Number(document.getElementById("itemQty").value) || 0,
+        orgCode: ORG_CODE,
+        createdBy: authUser?.username || ""
+      };
+
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/items`, {
+          method: "POST",
+          headers: authHeaders(),
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          msg.style.color = "#dc2626";
+          msg.textContent = data.message || "Failed to add item.";
+          return;
+        }
+        msg.style.color = "#15803d";
+        msg.textContent = "Item added.";
+        e.target.reset();
+        document.getElementById("itemQty").value = 1;
+        loadItems();
+      } catch {
+        msg.style.color = "#dc2626";
+        msg.textContent = "Backend unreachable.";
+      }
+    });
+
+    window.editItem = async (id, encodedName, encodedCategory, oldQty) => {
+      const name = prompt("Item Name:", decodeURIComponent(encodedName));
+      if (name === null) return;
+      const category = prompt("Category:", decodeURIComponent(encodedCategory));
+      if (category === null) return;
+      const qtyInput = prompt("Quantity:", String(oldQty));
+      if (qtyInput === null) return;
+
+      const msg = document.getElementById("itemStatusMsg");
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/items/${id}`, {
+          method: "PUT",
+          headers: authHeaders(),
+          body: JSON.stringify({
+            name: name.trim(),
+            category: category.trim() || "General",
+            quantity: Number(qtyInput) || 0
+          })
+        });
+        if (!res.ok) {
+          msg.style.color = "#dc2626";
+          msg.textContent = "Failed to update item.";
+          return;
+        }
+        msg.style.color = "#15803d";
+        msg.textContent = "Item updated.";
+        loadItems();
+      } catch {
+        msg.style.color = "#dc2626";
+        msg.textContent = "Backend unreachable.";
+      }
+    };
+
+    window.deleteItem = async (id) => {
+      if (!confirm("Delete this item?")) return;
+      const msg = document.getElementById("itemStatusMsg");
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/items/${id}`, {
+          method: "DELETE",
+          headers: authHeaders()
+        });
+        if (!res.ok) {
+          msg.style.color = "#dc2626";
+          msg.textContent = "Failed to delete item.";
+          return;
+        }
+        msg.style.color = "#15803d";
+        msg.textContent = "Item deleted.";
+        loadItems();
+      } catch {
+        msg.style.color = "#dc2626";
+        msg.textContent = "Backend unreachable.";
+      }
+    };
 
     document.getElementById("logoutBtn").addEventListener("click", () => {
       localStorage.removeItem("token");
@@ -203,6 +361,7 @@
     });
 
     loadUsers();
+    loadItems();
   </script>
 </body>
 </html>
