@@ -1,18 +1,17 @@
-import { resolve } from 'path'
-import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig } from "vite";
+import { resolve } from "path";
 
 export default defineConfig({
-  plugins: [react()],
   build: {
     rollupOptions: {
       input: {
-        main: resolve(__dirname, 'index.html'),
-        login: resolve(__dirname, 'login.html'),
-        admin: resolve(__dirname, 'admin-dashboard.html'),
-        staff: resolve(__dirname, 'staff-dashboard.html'),
-        student: resolve(__dirname, 'student-dashboard.html'),
+        main: resolve(__dirname, "index.html"),
+        login: resolve(__dirname, "login.html"),
+        adminDashboard: resolve(__dirname, "admin-dashboard.html"),
+        orgRegister: resolve(__dirname, "org-register.html"),
+        staffDashboard: resolve(__dirname, "staff-dashboard.html"),
+        studentDashboard: resolve(__dirname, "student-dashboard.html"),
       },
     },
   },
-})
+});
