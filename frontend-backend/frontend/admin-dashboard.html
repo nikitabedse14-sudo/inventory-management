@@ -271,14 +271,17 @@
           tbody.innerHTML = `<tr><td colspan="4">No users found.</td></tr>`;
           return;
         }
-        tbody.innerHTML = users.map((u) => `
-          <tr>
-            <td>${u.fullName || u.name || "-"}</td>
-            <td>${u.username || "-"}</td>
-            <td>${u.role || "-"}</td>
-            <td>${u.orgCode || u.organizationCode || "-"}</td>
-          </tr>
-        `).join("");
+        tbody.innerHTML = users.map((u) => {
+          const orgCode = u.orgCode || u.organizationCode || u.org_code || u.organization?.code || ORG_CODE || "-";
+          return `
+            <tr>
+              <td>${u.fullName || u.name || "-"}</td>
+              <td>${u.username || "-"}</td>
+              <td>${u.role || "-"}</td>
+              <td>${orgCode}</td>
+            </tr>
+          `;
+        }).join("");
       } catch {
         tbody.innerHTML = `<tr><td colspan="4">Backend unreachable.</td></tr>`;
       }
@@ -294,7 +297,8 @@
         fullName: document.getElementById("fullName").value.trim(),
         username: document.getElementById("username").value.trim(),
         password: document.getElementById("password").value,
-        role: document.getElementById("role").value
+        role: document.getElementById("role").value,
+        orgCode: ORG_CODE
       };
 
       try {
