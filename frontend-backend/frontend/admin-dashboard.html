@@ -60,16 +60,16 @@
     table { width: 100%; border-collapse: collapse; margin-top: 10px; }
     th, td { text-align: left; padding: 12px; border-bottom: 1px solid #e2e8f0; font-size: 14px; }
     th { background: #f8fafc; color: #334155; }
-    .inventory-layout {
+    .split-layout {
       display: grid;
       grid-template-columns: 2fr 1fr;
       gap: 18px;
       align-items: start;
       margin-top: 10px;
     }
-    .item-row { cursor: pointer; }
-    .item-row:hover { background: #f1f5f9; }
-    .item-row.active { background: #dbeafe; }
+    .clickable-row { cursor: pointer; }
+    .clickable-row:hover { background: #f1f5f9; }
+    .clickable-row.active { background: #dbeafe; }
     .manage-panel {
       border: 1px solid #cbd5e1;
       border-radius: 8px;
@@ -91,7 +91,7 @@
     }
     .hint { font-size: 13px; color: #64748b; }
     @media (max-width: 900px) {
-      .inventory-layout { grid-template-columns: 1fr; }
+      .split-layout { grid-template-columns: 1fr; }
     }
     @media (max-width: 768px) {
       .form-row, .item-form-row { grid-template-columns: 1fr; }
@@ -129,19 +129,46 @@
 
     <div class="card">
       <h2>Organization Users</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Name</th>
-            <th>Username</th>
-            <th>Role</th>
-            <th>Org Code</th>
-          </tr>
-        </thead>
-        <tbody id="usersTableBody">
-          <tr><td colspan="4">Loading...</td></tr>
-        </tbody>
-      </table>
+      <div class="split-layout">
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Username</th>
+              <th>Role</th>
+              <th>Org Code</th>
+            </tr>
+          </thead>
+          <tbody id="usersTableBody">
+            <tr><td colspan="4">Loading...</td></tr>
+          </tbody>
+        </table>
+
+        <div class="manage-panel">
+          <h3>Manage User</h3>
+          <p id="userHint" class="hint">Click a user in the list to edit or delete.</p>
+          <div id="userManageForm" style="display: none;">
+            <label for="editFullName">Full Name</label>
+            <input id="editFullName" type="text" />
+
+            <label for="editUsername">Username</label>
+            <input id="editUsername" type="text" />
+
+            <label for="editRole">Role</label>
+            <select id="editRole">
+              <option value="admin">Admin</option>
+              <option value="staff">Staff</option>
+              <option value="student">Student</option>
+            </select>
+
+            <div class="panel-actions">
+              <button type="button" id="updateUserBtn" class="btn-edit">Update</button>
+              <button type="button" id="deleteUserBtn" class="btn-del">Delete</button>
+              <button type="button" id="cancelUserBtn" class="btn-cancel">Cancel</button>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
 
     <div class="card">
@@ -156,7 +183,7 @@
         <div id="itemStatusMsg"></div>
       </form>
 
-      <div class="inventory-layout">
+      <div class="split-layout">
         <table>
           <thead>
             <tr>
@@ -201,6 +228,9 @@
     const authUser = JSON.parse(localStorage.getItem("authUser") || "null");
     const ORG_CODE = authUser?.orgCode || authUser?.organizationCode || "ORG-474367";
 
+    let currentUsers = [];
+    let selectedUserId = null;
+
     let currentItems = [];
     let selectedItemId = null;
 
@@ -217,11 +247,157 @@
       return headers;
     }
 
+    function setUserMsg(text, isError = false) {
+      const msg = document.getElementById("statusMsg");
+      msg.style.color = isError ? "#dc2626" : "#15803d";
+      msg.textContent = text;
+    }
+
     function setItemMsg(text, isError = false) {
       const msg = document.getElementById("itemStatusMsg");
       msg.style.color = isError ? "#dc2626" : "#15803d";
       msg.textContent = text;
     }
+
+    function clearUserSelection() {
+      selectedUserId = null;
+      document.getElementById("userHint").style.display = "block";
+      document.getElementById("userManageForm").style.display = "none";
+      renderUsersTable();
+    }
+
+    function selectUserById(id) {
+      const u = currentUsers.find((x) => (x._id || x.id) === id);
+      if (!u) return;
+      selectedUserId = id;
+      document.getElementById("userHint").style.display = "none";
+      document.getElementById("userManageForm").style.display = "block";
+      document.getElementById("editFullName").value = u.fullName || u.name || "";
+      document.getElementById("editUsername").value = u.username || "";
+      document.getElementById("editRole").value = (u.role || "staff").toLowerCase();
+      renderUsersTable();
+    }
+
+    function renderUsersTable() {
+      const tbody = document.getElementById("usersTableBody");
+      if (!currentUsers.length) {
+        tbody.innerHTML = `<tr><td colspan="4">No users found.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = currentUsers.map((u) => {
+        const id = u._id || u.id || "";
+        const orgCode = u.orgCode || u.organizationCode || u.org_code || u.organization?.code || ORG_CODE || "-";
+        return `
+          <tr class="clickable-row ${id === selectedUserId ? "active" : ""}" onclick="selectUserById('${id}')">
+            <td>${u.fullName || u.name || "-"}</td>
+            <td>${u.username || "-"}</td>
+            <td>${u.role || "-"}</td>
+            <td>${orgCode}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    async function loadUsers() {
+      const tbody = document.getElementById("usersTableBody");
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/users`, { headers: authHeaders() });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          tbody.innerHTML = `<tr><td colspan="4">${data.message || "Failed to load users."}</td></tr>`;
+          return;
+        }
+        currentUsers = Array.isArray(data) ? data : (data.users || []);
+        if (selectedUserId && !currentUsers.some((u) => (u._id || u.id) === selectedUserId)) {
+          clearUserSelection();
+          return;
+        }
+        renderUsersTable();
+      } catch {
+        tbody.innerHTML = `<tr><td colspan="4">Backend unreachable.</td></tr>`;
+      }
+    }
+
+    document.getElementById("createUserForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      setUserMsg("Creating user...", false);
+      document.getElementById("statusMsg").style.color = "#334155";
+
+      const payload = {
+        fullName: document.getElementById("fullName").value.trim(),
+        username: document.getElementById("username").value.trim(),
+        password: document.getElementById("password").value,
+        role: document.getElementById("role").value,
+        orgCode: ORG_CODE
+      };
+
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/users`, {
+          method: "POST",
+          headers: authHeaders(),
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setUserMsg(data.message || "Failed to create user.", true);
+          return;
+        }
+        setUserMsg("User created successfully.");
+        e.target.reset();
+        loadUsers();
+      } catch {
+        setUserMsg("Backend unreachable.", true);
+      }
+    });
+
+    document.getElementById("updateUserBtn").addEventListener("click", async () => {
+      if (!selectedUserId) return;
+      const fullName = document.getElementById("editFullName").value.trim();
+      const username = document.getElementById("editUsername").value.trim();
+      const role = document.getElementById("editRole").value;
+
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/users/${selectedUserId}`, {
+          method: "PUT",
+          headers: authHeaders(),
+          body: JSON.stringify({ fullName, username, role })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setUserMsg(data.message || "Failed to update user.", true);
+          return;
+        }
+        setUserMsg("User updated.");
+        await loadUsers();
+        selectUserById(selectedUserId);
+      } catch {
+        setUserMsg("Backend unreachable.", true);
+      }
+    });
+
+    document.getElementById("deleteUserBtn").addEventListener("click", async () => {
+      if (!selectedUserId) return;
+      if (!confirm("Delete this user?")) return;
+
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/users/${selectedUserId}`, {
+          method: "DELETE",
+          headers: authHeaders()
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setUserMsg(data.message || "Failed to delete user.", true);
+          return;
+        }
+        setUserMsg("User deleted.");
+        clearUserSelection();
+        loadUsers();
+      } catch {
+        setUserMsg("Backend unreachable.", true);
+      }
+    });
+
+    document.getElementById("cancelUserBtn").addEventListener("click", clearUserSelection);
 
     function clearSelection() {
       selectedItemId = null;
@@ -249,79 +425,13 @@
         return;
       }
       tbody.innerHTML = currentItems.map((item) => `
-        <tr class="item-row ${item._id === selectedItemId ? "active" : ""}" onclick="selectItemById('${item._id}')">
+        <tr class="clickable-row ${item._id === selectedItemId ? "active" : ""}" onclick="selectItemById('${item._id}')">
           <td>${item.name}</td>
           <td>${item.category || "General"}</td>
           <td>${item.quantity}</td>
         </tr>
       `).join("");
     }
-
-    async function loadUsers() {
-      const tbody = document.getElementById("usersTableBody");
-      try {
-        const res = await fetch(`${API_BASE_URL}/api/users`, { headers: authHeaders() });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          tbody.innerHTML = `<tr><td colspan="4">${data.message || "Failed to load users."}</td></tr>`;
-          return;
-        }
-        const users = Array.isArray(data) ? data : (data.users || []);
-        if (!users.length) {
-          tbody.innerHTML = `<tr><td colspan="4">No users found.</td></tr>`;
-          return;
-        }
-        tbody.innerHTML = users.map((u) => {
-          const orgCode = u.orgCode || u.organizationCode || u.org_code || u.organization?.code || ORG_CODE || "-";
-          return `
-            <tr>
-              <td>${u.fullName || u.name || "-"}</td>
-              <td>${u.username || "-"}</td>
-              <td>${u.role || "-"}</td>
-              <td>${orgCode}</td>
-            </tr>
-          `;
-        }).join("");
-      } catch {
-        tbody.innerHTML = `<tr><td colspan="4">Backend unreachable.</td></tr>`;
-      }
-    }
-
-    document.getElementById("createUserForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const statusMsg = document.getElementById("statusMsg");
-      statusMsg.style.color = "#334155";
-      statusMsg.textContent = "Creating user...";
-
-      const payload = {
-        fullName: document.getElementById("fullName").value.trim(),
-        username: document.getElementById("username").value.trim(),
-        password: document.getElementById("password").value,
-        role: document.getElementById("role").value,
-        orgCode: ORG_CODE
-      };
-
-      try {
-        const res = await fetch(`${API_BASE_URL}/api/users`, {
-          method: "POST",
-          headers: authHeaders(),
-          body: JSON.stringify(payload)
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          statusMsg.style.color = "#dc2626";
-          statusMsg.textContent = data.message || "Failed to create user.";
-          return;
-        }
-        statusMsg.style.color = "#15803d";
-        statusMsg.textContent = "User created successfully.";
-        e.target.reset();
-        loadUsers();
-      } catch {
-        statusMsg.style.color = "#dc2626";
-        statusMsg.textContent = "Backend unreachable.";
-      }
-    });
 
     async function loadItems() {
       const tbody = document.getElementById("itemsTableBody");
@@ -347,9 +457,8 @@
 
     document.getElementById("createItemForm").addEventListener("submit", async (e) => {
       e.preventDefault();
-      const msg = document.getElementById("itemStatusMsg");
-      msg.style.color = "#334155";
-      msg.textContent = "Adding item...";
+      setItemMsg("Adding item...", false);
+      document.getElementById("itemStatusMsg").style.color = "#334155";
 
       const payload = {
         name: document.getElementById("itemName").value.trim(),
