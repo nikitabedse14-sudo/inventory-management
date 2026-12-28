@@ -25,7 +25,7 @@
       font-weight: 600;
       cursor: pointer;
     }
-    .container { max-width: 1080px; margin: 28px auto; padding: 0 18px; display: grid; gap: 20px; }
+    .container { max-width: 1140px; margin: 28px auto; padding: 0 18px; display: grid; gap: 20px; }
     .card {
       background: #fff;
       padding: 24px;
@@ -33,6 +33,7 @@
       box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
     }
     h2 { font-size: 18px; margin-bottom: 14px; color: #1e3c72; }
+    h3 { font-size: 16px; margin-bottom: 10px; color: #1e3c72; }
     .form-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 14px; }
     .item-form-row { display: grid; grid-template-columns: 2fr 1.2fr 1fr auto; gap: 12px; margin-bottom: 14px; }
     input, select {
@@ -52,21 +53,46 @@
       font-weight: 600;
       cursor: pointer;
     }
-    .btn-sm {
-      padding: 6px 10px;
-      border-radius: 5px;
-      border: none;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      margin-right: 6px;
-    }
-    .btn-edit { background: #0f766e; color: #fff; }
-    .btn-del { background: #dc2626; color: #fff; }
+    .btn-edit { background: #0f766e; color: #fff; border: none; padding: 9px 14px; border-radius: 6px; font-weight: 600; cursor: pointer; }
+    .btn-del { background: #dc2626; color: #fff; border: none; padding: 9px 14px; border-radius: 6px; font-weight: 600; cursor: pointer; }
+    .btn-cancel { background: #e2e8f0; color: #0f172a; border: none; padding: 9px 14px; border-radius: 6px; font-weight: 600; cursor: pointer; }
     #statusMsg, #itemStatusMsg { margin-top: 10px; font-size: 14px; min-height: 20px; }
     table { width: 100%; border-collapse: collapse; margin-top: 10px; }
     th, td { text-align: left; padding: 12px; border-bottom: 1px solid #e2e8f0; font-size: 14px; }
     th { background: #f8fafc; color: #334155; }
+    .inventory-layout {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 18px;
+      align-items: start;
+      margin-top: 10px;
+    }
+    .item-row { cursor: pointer; }
+    .item-row:hover { background: #f1f5f9; }
+    .item-row.active { background: #dbeafe; }
+    .manage-panel {
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 16px;
+      background: #f8fafc;
+    }
+    .manage-panel label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: #475569;
+      margin: 8px 0 4px;
+    }
+    .panel-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+    .hint { font-size: 13px; color: #64748b; }
+    @media (max-width: 900px) {
+      .inventory-layout { grid-template-columns: 1fr; }
+    }
     @media (max-width: 768px) {
       .form-row, .item-form-row { grid-template-columns: 1fr; }
     }
@@ -130,28 +156,53 @@
         <div id="itemStatusMsg"></div>
       </form>
 
-      <table>
-        <thead>
-          <tr>
-            <th>Item Name</th>
-            <th>Category</th>
-            <th>Quantity</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody id="itemsTableBody">
-          <tr><td colspan="4">Loading items...</td></tr>
-        </tbody>
-      </table>
+      <div class="inventory-layout">
+        <table>
+          <thead>
+            <tr>
+              <th>Item Name</th>
+              <th>Category</th>
+              <th>Quantity</th>
+            </tr>
+          </thead>
+          <tbody id="itemsTableBody">
+            <tr><td colspan="3">Loading items...</td></tr>
+          </tbody>
+        </table>
+
+        <div class="manage-panel">
+          <h3>Manage Item</h3>
+          <p id="manageHint" class="hint">Edit kiwa Delete karnyasathi list madhla item click kar.</p>
+          <div id="manageForm" style="display: none;">
+            <label for="editItemName">Item Name</label>
+            <input id="editItemName" type="text" />
+
+            <label for="editItemCategory">Category</label>
+            <input id="editItemCategory" type="text" />
+
+            <label for="editItemQty">Quantity</label>
+            <input id="editItemQty" type="number" min="0" />
+
+            <div class="panel-actions">
+              <button type="button" id="updateItemBtn" class="btn-edit">Update</button>
+              <button type="button" id="deleteItemBtn" class="btn-del">Delete</button>
+              <button type="button" id="cancelEditBtn" class="btn-cancel">Cancel</button>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 
   <script>
-   const API_BASE_URL = "https://inventory-management-2vq7.onrender.com";
-window.API_BASE_URL = API_BASE_URL;
+    const API_BASE_URL = "https://inventory-management-2vq7.onrender.com";
+    window.API_BASE_URL = API_BASE_URL;
     const token = localStorage.getItem("token") || "";
     const authUser = JSON.parse(localStorage.getItem("authUser") || "null");
     const ORG_CODE = authUser?.orgCode || authUser?.organizationCode || "ORG-474367";
+
+    let currentItems = [];
+    let selectedItemId = null;
 
     if (!authUser) {
       window.location.href = "./login.html";
@@ -164,6 +215,46 @@ window.API_BASE_URL = API_BASE_URL;
       const headers = { "Content-Type": "application/json" };
       if (token) headers.Authorization = `Bearer ${token}`;
       return headers;
+    }
+
+    function setItemMsg(text, isError = false) {
+      const msg = document.getElementById("itemStatusMsg");
+      msg.style.color = isError ? "#dc2626" : "#15803d";
+      msg.textContent = text;
+    }
+
+    function clearSelection() {
+      selectedItemId = null;
+      document.getElementById("manageHint").style.display = "block";
+      document.getElementById("manageForm").style.display = "none";
+      renderItemsTable();
+    }
+
+    function selectItemById(id) {
+      const item = currentItems.find((i) => i._id === id);
+      if (!item) return;
+      selectedItemId = id;
+      document.getElementById("manageHint").style.display = "none";
+      document.getElementById("manageForm").style.display = "block";
+      document.getElementById("editItemName").value = item.name || "";
+      document.getElementById("editItemCategory").value = item.category || "General";
+      document.getElementById("editItemQty").value = item.quantity ?? 0;
+      renderItemsTable();
+    }
+
+    function renderItemsTable() {
+      const tbody = document.getElementById("itemsTableBody");
+      if (!currentItems.length) {
+        tbody.innerHTML = `<tr><td colspan="3">No items yet. Add one above.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = currentItems.map((item) => `
+        <tr class="item-row ${item._id === selectedItemId ? "active" : ""}" onclick="selectItemById('${item._id}')">
+          <td>${item.name}</td>
+          <td>${item.category || "General"}</td>
+          <td>${item.quantity}</td>
+        </tr>
+      `).join("");
     }
 
     async function loadUsers() {
@@ -236,27 +327,17 @@ window.API_BASE_URL = API_BASE_URL;
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-          tbody.innerHTML = `<tr><td colspan="4">${data.message || "Failed to load items."}</td></tr>`;
+          tbody.innerHTML = `<tr><td colspan="3">${data.message || "Failed to load items."}</td></tr>`;
           return;
         }
-        const items = data.items || [];
-        if (!items.length) {
-          tbody.innerHTML = `<tr><td colspan="4">No items yet. Add one above.</td></tr>`;
+        currentItems = data.items || [];
+        if (selectedItemId && !currentItems.some((i) => i._id === selectedItemId)) {
+          clearSelection();
           return;
         }
-        tbody.innerHTML = items.map((item) => `
-          <tr>
-            <td>${item.name}</td>
-            <td>${item.category || "General"}</td>
-            <td>${item.quantity}</td>
-            <td>
-              <button class="btn-sm btn-edit" onclick="editItem('${item._id}', '${encodeURIComponent(item.name)}', '${encodeURIComponent(item.category || "General")}', ${item.quantity})">Edit</button>
-              <button class="btn-sm btn-del" onclick="deleteItem('${item._id}')">Delete</button>
-            </td>
-          </tr>
-        `).join("");
+        renderItemsTable();
       } catch {
-        tbody.innerHTML = `<tr><td colspan="4">Backend unreachable.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="3">Backend unreachable.</td></tr>`;
       }
     }
 
@@ -282,75 +363,69 @@ window.API_BASE_URL = API_BASE_URL;
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-          msg.style.color = "#dc2626";
-          msg.textContent = data.message || "Failed to add item.";
+          setItemMsg(data.message || "Failed to add item.", true);
           return;
         }
-        msg.style.color = "#15803d";
-        msg.textContent = "Item added.";
+        setItemMsg("Item added.");
         e.target.reset();
         document.getElementById("itemQty").value = 1;
         loadItems();
       } catch {
-        msg.style.color = "#dc2626";
-        msg.textContent = "Backend unreachable.";
+        setItemMsg("Backend unreachable.", true);
       }
     });
 
-    window.editItem = async (id, encodedName, encodedCategory, oldQty) => {
-      const name = prompt("Item Name:", decodeURIComponent(encodedName));
-      if (name === null) return;
-      const category = prompt("Category:", decodeURIComponent(encodedCategory));
-      if (category === null) return;
-      const qtyInput = prompt("Quantity:", String(oldQty));
-      if (qtyInput === null) return;
+    document.getElementById("updateItemBtn").addEventListener("click", async () => {
+      if (!selectedItemId) return;
+      const name = document.getElementById("editItemName").value.trim();
+      const category = document.getElementById("editItemCategory").value.trim() || "General";
+      const quantity = Number(document.getElementById("editItemQty").value) || 0;
 
-      const msg = document.getElementById("itemStatusMsg");
+      if (!name) {
+        setItemMsg("Item name is required.", true);
+        return;
+      }
+
       try {
-        const res = await fetch(`${API_BASE_URL}/api/items/${id}`, {
+        const res = await fetch(`${API_BASE_URL}/api/items/${selectedItemId}`, {
           method: "PUT",
           headers: authHeaders(),
-          body: JSON.stringify({
-            name: name.trim(),
-            category: category.trim() || "General",
-            quantity: Number(qtyInput) || 0
-          })
+          body: JSON.stringify({ name, category, quantity })
         });
         if (!res.ok) {
-          msg.style.color = "#dc2626";
-          msg.textContent = "Failed to update item.";
+          setItemMsg("Failed to update item.", true);
           return;
         }
-        msg.style.color = "#15803d";
-        msg.textContent = "Item updated.";
-        loadItems();
+        setItemMsg("Item updated.");
+        await loadItems();
+        selectItemById(selectedItemId);
       } catch {
-        msg.style.color = "#dc2626";
-        msg.textContent = "Backend unreachable.";
+        setItemMsg("Backend unreachable.", true);
       }
-    };
+    });
 
-    window.deleteItem = async (id) => {
+    document.getElementById("deleteItemBtn").addEventListener("click", async () => {
+      if (!selectedItemId) return;
       if (!confirm("Delete this item?")) return;
-      const msg = document.getElementById("itemStatusMsg");
+
       try {
-        const res = await fetch(`${API_BASE_URL}/api/items/${id}`, {
+        const res = await fetch(`${API_BASE_URL}/api/items/${selectedItemId}`, {
           method: "DELETE",
           headers: authHeaders()
         });
         if (!res.ok) {
-          msg.style.color = "#dc2626";
-          msg.textContent = "Failed to delete item.";
+          setItemMsg("Failed to delete item.", true);
           return;
         }
-        msg.style.color = "#15803d";
-        msg.textContent = "Item deleted.";
+        setItemMsg("Item deleted.");
+        clearSelection();
         loadItems();
       } catch {
-        msg.style.color = "#dc2626";
-        msg.textContent = "Backend unreachable.";
+        setItemMsg("Backend unreachable.", true);
       }
-    };
+    });
+
+    document.getElementById("cancelEditBtn").addEventListener("click", clearSelection);
 
     document.getElementById("logoutBtn").addEventListener("click", () => {
       localStorage.removeItem("token");

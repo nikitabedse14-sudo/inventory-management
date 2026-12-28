@@ -1,68 +1,13 @@
-const express = require("express");
-const Item = require("../models/item");
+const { requireAuth, requireAdmin } = require("../middleware/auth");
 
-const router = express.Router();
+// Saglyana (Admin, Staff, Student) items distil
+router.get("/", requireAuth, async (req, res) => { /* existing GET */ });
 
-// READ (items for an org)
-router.get("/", async (req, res) => {
-  try {
-    const filter = req.query.orgCode ? { orgCode: req.query.orgCode } : {};
-    const items = await Item.find(filter).sort({ createdAt: -1 });
-    res.json({ items });
-  } catch (err) {
-    res.status(500).json({ message: "Failed to load items" });
-  }
-});
+// Fakt Admin la add karata yeil
+router.post("/", requireAuth, requireAdmin, async (req, res) => { /* existing POST */ });
 
-// CREATE
-router.post("/", async (req, res) => {
-  try {
-    const { name, category, quantity, orgCode, createdBy } = req.body;
-    if (!name || !orgCode) {
-      return res.status(400).json({ message: "Name and orgCode are required" });
-    }
-    const item = await Item.create({
-      name,
-      category: category || "General",
-      quantity: Number(quantity) || 0,
-      orgCode,
-      createdBy: createdBy || ""
-    });
-    res.status(201).json({ item });
-  } catch (err) {
-    res.status(500).json({ message: "Failed to create item" });
-  }
-});
+// Fakt Admin la edit karata yeil
+router.put("/:id", requireAuth, requireAdmin, async (req, res) => { /* existing PUT */ });
 
-// UPDATE
-router.put("/:id", async (req, res) => {
-  try {
-    const { name, category, quantity } = req.body;
-    const updated = await Item.findByIdAndUpdate(
-      req.params.id,
-      {
-        ...(name !== undefined && { name }),
-        ...(category !== undefined && { category }),
-        ...(quantity !== undefined && { quantity: Number(quantity) })
-      },
-      { new: true, runValidators: true }
-    );
-    if (!updated) return res.status(404).json({ message: "Item not found" });
-    res.json({ item: updated });
-  } catch (err) {
-    res.status(500).json({ message: "Failed to update item" });
-  }
-});
-
-// DELETE
-router.delete("/:id", async (req, res) => {
-  try {
-    const deleted = await Item.findByIdAndDelete(req.params.id);
-    if (!deleted) return res.status(404).json({ message: "Item not found" });
-    res.json({ message: "Item deleted" });
-  } catch (err) {
-    res.status(500).json({ message: "Failed to delete item" });
-  }
-});
-
-module.exports = router;
+// Fakt Admin la delete karata yeil
+router.delete("/:id", requireAuth, requireAdmin, async (req, res) => { /* existing DELETE */ });
