@@ -147,9 +147,8 @@
   </div>
 
   <script>
-    const API_BASE_URL = "https://inventory-management-2vq7.onrender.com";
-    window.API_BASE_URL = API_BASE_URL;
-
+   const API_BASE_URL = "https://inventory-management-2vq7.onrender.com";
+window.API_BASE_URL = API_BASE_URL;
     const token = localStorage.getItem("token") || "";
     const authUser = JSON.parse(localStorage.getItem("authUser") || "null");
     const ORG_CODE = authUser?.orgCode || authUser?.organizationCode || "ORG-474367";

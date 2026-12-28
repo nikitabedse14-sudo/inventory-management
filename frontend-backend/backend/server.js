@@ -35,10 +35,8 @@ app.get("/", (req, res) => {
 });
 
 // Routes
-app.use("/api/auth", require("./routes/auth"));
-app.use("/api/organizations", require("./routes/organizations"));
-app.use("/api/users", require("./routes/users"));
-app.use("/api/items", require("./routes/items"));
+app.use("/api/items", require("./routes/item"));
+app.use("/api/users", require("./routes/user"));
 
 // MongoDB connection & server start
 mongoose
